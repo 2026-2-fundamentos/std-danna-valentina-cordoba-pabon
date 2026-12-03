@@ -1,6 +1,6 @@
 {
     "python.testing.pytestArgs": [
-        "P101_manejo_editor"
+        "P105_drivers_chatgpt"
     ],
     "python.testing.unittestEnabled": false,
     "python.testing.pytestEnabled": true
