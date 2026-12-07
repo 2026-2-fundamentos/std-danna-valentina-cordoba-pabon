@@ -1,6 +1,6 @@
 {
     "python.testing.pytestArgs": [
-        "P108_anonimizacion_pandas"
+        "P109_anonimizacion_sql"
     ],
     "python.testing.unittestEnabled": false,
     "python.testing.pytestEnabled": true
