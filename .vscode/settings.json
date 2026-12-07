@@ -1,6 +1,6 @@
 {
     "python.testing.pytestArgs": [
-        "P109_anonimizacion_sql"
+        "P200_regresion_basica"
     ],
     "python.testing.unittestEnabled": false,
     "python.testing.pytestEnabled": true
