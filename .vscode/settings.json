@@ -1,6 +1,6 @@
 {
     "python.testing.pytestArgs": [
-        "P105_drivers_chatgpt"
+        "P108_anonimizacion_pandas"
     ],
     "python.testing.unittestEnabled": false,
     "python.testing.pytestEnabled": true
