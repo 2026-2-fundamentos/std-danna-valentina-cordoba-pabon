@@ -1,6 +1,6 @@
 {
     "python.testing.pytestArgs": [
-        "P206_clustering_demanda"
+        "L101_python_basico"
     ],
     "python.testing.unittestEnabled": false,
     "python.testing.pytestEnabled": true
