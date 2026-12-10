@@ -1,3 +1,65 @@
+import json
+import os
+import pandas as pd
+
+
+def _age_group(age: int) -> str:
+    if age <= 29:
+        return "18-29"
+    if age <= 39:
+        return "30-39"
+    if age <= 49:
+        return "40-49"
+    return "50-64"
+
+
+def _bmi_group(bmi: float) -> str:
+    if bmi < 18.5:
+        return "bajo peso"
+    if bmi < 25:
+        return "normal"
+    if bmi < 30:
+        return "sobrepeso"
+    return "obesidad"
+
+
+def _children_group(children: int) -> str:
+    if children == 0:
+        return "0"
+    if children <= 2:
+        return "1-2"
+    return "3+"
+
+
+def _evaluate_scheme(df: pd.DataFrame, quasi_identifiers: list[str], k: int = 5):
+    group_sizes = df.groupby(quasi_identifiers, sort=False)["smoker"].transform("size")
+    class_counts = df.groupby(quasi_identifiers, sort=False).size()
+
+    published_mask = group_sizes >= k
+    published_df = df.loc[published_mask].copy()
+
+    pub_smoker_nunique = published_df.groupby(quasi_identifiers, sort=False)["smoker"].nunique()
+    non_diverse_keys = pub_smoker_nunique[pub_smoker_nunique == 1].index
+
+    if len(non_diverse_keys) > 0:
+        pub_index = pd.MultiIndex.from_frame(published_df[quasi_identifiers])
+        non_diverse_records = int(pub_index.isin(non_diverse_keys).sum())
+    else:
+        non_diverse_records = 0
+
+    metrics = {
+        "quasi_identifiers": quasi_identifiers,
+        "equivalence_classes": int(len(class_counts)),
+        "k_before_suppression": int(class_counts.min()),
+        "suppressed_records": int((~published_mask).sum()),
+        "published_records": int(published_mask.sum()),
+        "published_classes": int((class_counts >= k).sum()),
+        "classes_without_smoker_diversity": int(len(non_diverse_keys)),
+        "records_without_smoker_diversity": non_diverse_records,
+    }
+    return metrics, published_df
+
+
 def pregunta_01():
     """
     Una aseguradora quiere publicar datos de sus afiliados para que un grupo
@@ -62,22 +124,59 @@ def pregunta_01():
     `smoker` y `charges`.
 
     La función también debe retornar el reporte como un diccionario.
-
-    Ejemplo del formato del reporte:
-
-        {
-          "original_k": 1,
-          "original_unique_records": 1330,
-          "schemes": {
-            "with_children": {
-              "quasi_identifiers": ["age_group", "sex", ...],
-              "equivalence_classes": 278,
-              ...
-            },
-            ...
-          },
-          ...
-        }
     """
+    df = pd.read_csv("data/insurance.csv.gz")
 
-    raise NotImplementedError
+    original_qis = ["age", "sex", "bmi", "children", "region"]
+    orig_class_counts = df.groupby(original_qis, sort=False).size()
+    original_k = int(orig_class_counts.min())
+    original_unique_records = int((orig_class_counts == 1).sum())
+
+    df["age_group"] = df["age"].apply(_age_group)
+    df["bmi_group"] = df["bmi"].apply(_bmi_group)
+    df["children_group"] = df["children"].apply(_children_group)
+
+    scheme_defs = {
+        "with_children": ["age_group", "sex", "bmi_group", "children_group", "region"],
+        "without_children": ["age_group", "sex", "bmi_group", "region"],
+    }
+
+    schemes_report = {}
+    published_dfs = {}
+    for name, qis in scheme_defs.items():
+        metrics, pub_df = _evaluate_scheme(df, qis, k=5)
+        schemes_report[name] = metrics
+        published_dfs[name] = pub_df
+
+    selected_scheme = min(
+        scheme_defs.keys(),
+        key=lambda name: schemes_report[name]["suppressed_records"],
+    )
+    selected_qis = scheme_defs[selected_scheme]
+    selected_pub_df = published_dfs[selected_scheme][selected_qis + ["smoker", "charges"]]
+
+    report = {
+        "original_k": original_k,
+        "original_unique_records": original_unique_records,
+        "schemes": schemes_report,
+        "selected_scheme": selected_scheme,
+        "mean_charges_original": float(df["charges"].mean()),
+        "mean_charges_published": float(selected_pub_df["charges"].mean()),
+        "smoker_rate_original": float((df["smoker"] == "yes").mean()),
+        "smoker_rate_published": float((selected_pub_df["smoker"] == "yes").mean()),
+    }
+
+    os.makedirs("submission", exist_ok=True)
+    with open(
+        os.path.join("submission", "privacy_report.json"),
+        "w",
+        encoding="utf-8",
+    ) as f:
+        json.dump(report, f, indent=2, ensure_ascii=False)
+
+    selected_pub_df.to_csv(
+        os.path.join("submission", "insurance_published.csv"),
+        index=False,
+    )
+
+    return report
