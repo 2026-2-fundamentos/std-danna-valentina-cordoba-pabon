@@ -1,6 +1,6 @@
 {
     "python.testing.pytestArgs": [
-        "L101_python_basico"
+        "L102_pandas"
     ],
     "python.testing.unittestEnabled": false,
     "python.testing.pytestEnabled": true
