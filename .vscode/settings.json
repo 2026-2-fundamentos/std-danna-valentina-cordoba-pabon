@@ -1,6 +1,6 @@
 {
     "python.testing.pytestArgs": [
-        "P200_regresion_basica"
+        "P201_clasificacion_basica_imagenes"
     ],
     "python.testing.unittestEnabled": false,
     "python.testing.pytestEnabled": true
