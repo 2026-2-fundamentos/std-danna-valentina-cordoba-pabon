@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-
   workflow_dispatch:
 
 permissions:
@@ -16,10 +15,6 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # ---------------------------------------------------------
-      # Environment
-      # ---------------------------------------------------------
-
       - name: Checkout repository
         uses: actions/checkout@v7
 
@@ -31,16 +26,10 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-
           if [ -f requirements.txt ]; then
             python -m pip install -r requirements.txt
           fi
-
           python -m pip install pytest
-
-      # ---------------------------------------------------------
-      # Grading
-      # ---------------------------------------------------------
 
       - name: Grade all activities
         run: |
@@ -50,14 +39,8 @@ jobs:
           import re
           import subprocess
           import sys
-
           from datetime import datetime, timezone
           from pathlib import Path
-
-
-          # -----------------------------------------------------
-          # Directories
-          # -----------------------------------------------------
 
           repository_root = Path.cwd()
           grading_directory = repository_root / "grading"
@@ -65,11 +48,6 @@ jobs:
 
           grading_directory.mkdir(exist_ok=True)
           logs_directory.mkdir(exist_ok=True)
-
-
-          # -----------------------------------------------------
-          # Activity discovery
-          # -----------------------------------------------------
 
           activity_pattern = re.compile(r"^[PL]\d{3}_")
 
@@ -83,11 +61,6 @@ jobs:
               ),
               key=lambda directory: directory.name,
           )
-
-
-          # -----------------------------------------------------
-          # Activity grading
-          # -----------------------------------------------------
 
           results = {}
 
@@ -105,9 +78,7 @@ jobs:
 
               if current_pythonpath:
                   environment["PYTHONPATH"] = (
-                      str(source_directory)
-                      + os.pathsep
-                      + current_pythonpath
+                      str(source_directory) + os.pathsep + current_pythonpath
                   )
               else:
                   environment["PYTHONPATH"] = str(source_directory)
@@ -143,16 +114,7 @@ jobs:
                   "log": f"logs/{activity.name}.txt",
               }
 
-
-          # -----------------------------------------------------
-          # Consolidated result
-          # -----------------------------------------------------
-
-          passed_count = sum(
-              result["passed"]
-              for result in results.values()
-          )
-
+          passed_count = sum(result["passed"] for result in results.values())
           total_count = len(results)
 
           grading_result = {
@@ -164,23 +126,14 @@ jobs:
               "activities": results,
               "passed": passed_count,
               "total": total_count,
-              "all_passed": (
-                  total_count > 0
-                  and passed_count == total_count
-              ),
+              "all_passed": total_count > 0 and passed_count == total_count,
           }
 
           result_file = grading_directory / "grading-results.json"
-
           result_file.write_text(
               json.dumps(grading_result, indent=2),
               encoding="utf-8",
           )
-
-
-          # -----------------------------------------------------
-          # GitHub Actions summary
-          # -----------------------------------------------------
 
           summary_file = Path(os.environ["GITHUB_STEP_SUMMARY"])
 
@@ -188,38 +141,21 @@ jobs:
               file.write("# Grading results\n\n")
 
               if not results:
+                  file.write("❌ No valid activity directories were found.\n\n")
                   file.write(
-                      "❌ No valid activity directories were found.\n\n"
-                  )
-                  file.write(
-                  "An activity must follow the `Pxxx_*` or `Lxxx_*` "
-                  "convention and contain `src/` and `tests/`.\n"
+                      "An activity must follow the `Pxxx_*` or `Lxxx_*` "
+                      "convention and contain `src/` and `tests/`.\n"
                   )
               else:
                   file.write("| Activity | Result |\n")
                   file.write("|---|---|\n")
 
                   for activity, result in results.items():
-                      status = (
-                          "✅ Passed"
-                          if result["passed"]
-                          else "❌ Failed"
-                      )
-
-                      file.write(
-                          f"| `{activity}` | {status} |\n"
-                      )
+                      status = "✅ Passed" if result["passed"] else "❌ Failed"
+                      file.write(f"| `{activity}` | {status} |\n")
 
                   file.write("\n")
-                  file.write(
-                      f"**Passed: {passed_count} "
-                      f"of {total_count} activities**\n"
-                  )
-
-
-          # -----------------------------------------------------
-          # Console result
-          # -----------------------------------------------------
+                  file.write(f"**Passed: {passed_count} of {total_count} activities**\n")
 
           print()
           print("=" * 70)
@@ -227,10 +163,6 @@ jobs:
           print("=" * 70)
           print(json.dumps(grading_result, indent=2))
           PY
-
-      # ---------------------------------------------------------
-      # Artifact
-      # ---------------------------------------------------------
 
       - name: Upload grading results
         if: always()
@@ -241,19 +173,13 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
-      # ---------------------------------------------------------
-      # Final workflow status
-      # ---------------------------------------------------------
-
       - name: Set final workflow status
         if: always()
         run: |
           python - <<'PY'
           import json
           import sys
-
           from pathlib import Path
-
 
           result_file = Path("grading/grading-results.json")
 
@@ -261,9 +187,7 @@ jobs:
               print("The grading result was not generated.")
               sys.exit(1)
 
-          grading_result = json.loads(
-              result_file.read_text(encoding="utf-8")
-          )
+          grading_result = json.loads(result_file.read_text(encoding="utf-8"))
 
           if grading_result["total"] == 0:
               print("No valid activities were found.")
@@ -271,17 +195,14 @@ jobs:
 
           failed_activities = [
               activity
-              for activity, result
-              in grading_result["activities"].items()
+              for activity, result in grading_result["activities"].items()
               if not result["passed"]
           ]
 
           if failed_activities:
               print("The following activities failed:")
-
               for activity in failed_activities:
                   print(f"- {activity}")
-
               sys.exit(1)
 
           print("All activities passed.")
