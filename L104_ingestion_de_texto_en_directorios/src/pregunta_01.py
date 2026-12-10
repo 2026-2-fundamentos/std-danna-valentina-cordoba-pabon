@@ -1,3 +1,23 @@
+import os
+import pandas as pd
+
+
+def _build_dataset(split_dir):
+    records = []
+    for target in sorted(os.listdir(split_dir)):
+        target_dir = os.path.join(split_dir, target)
+        if not os.path.isdir(target_dir):
+            continue
+        for filename in sorted(os.listdir(target_dir)):
+            if not filename.endswith(".txt"):
+                continue
+            filepath = os.path.join(target_dir, filename)
+            with open(filepath, "r", encoding="utf-8") as file:
+                phrase = file.read().strip()
+            records.append({"phrase": phrase, "target": target})
+    return pd.DataFrame(records, columns=["phrase", "target"])
+
+
 def pregunta_01():
     """
     Las frases de este laboratorio no están en una tabla, sino en miles de
@@ -25,5 +45,10 @@ def pregunta_01():
         "Cardona slowed her vehicle , turned around ...",neutral
         ...
     """
+    os.makedirs("submission", exist_ok=True)
 
-    raise NotImplementedError
+    train_df = _build_dataset(os.path.join("data", "train"))
+    test_df = _build_dataset(os.path.join("data", "test"))
+
+    train_df.to_csv(os.path.join("submission", "train_dataset.csv"), index=False)
+    test_df.to_csv(os.path.join("submission", "test_dataset.csv"), index=False)
