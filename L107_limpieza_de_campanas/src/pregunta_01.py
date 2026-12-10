@@ -1,3 +1,5 @@
+import glob
+import os
 import pandas as pd
 
 
@@ -42,5 +44,84 @@ def clean_campaign_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         0,1,261,...,2022-05-13
         ...
     """
+    files = sorted(glob.glob("data/bank-marketing-campaing-*.csv.gz"))
+    df = pd.concat((pd.read_csv(f) for f in files), ignore_index=True)
 
-    raise NotImplementedError
+    # 1. Tabla client
+    client = df[
+        [
+            "client_id",
+            "age",
+            "job",
+            "marital",
+            "education",
+            "credit_default",
+            "mortgage",
+        ]
+    ].copy()
+
+    client["job"] = (
+        client["job"]
+        .str.replace(".", "", regex=False)
+        .str.replace("-", "_", regex=False)
+    )
+    client["education"] = (
+        client["education"]
+        .str.replace(".", "_", regex=False)
+        .replace("unknown", pd.NA)
+    )
+    client["credit_default"] = (client["credit_default"] == "yes").astype(int)
+    client["mortgage"] = (client["mortgage"] == "yes").astype(int)
+
+    # 2. Tabla campaign
+    campaign = df[
+        [
+            "client_id",
+            "number_contacts",
+            "contact_duration",
+            "previous_campaign_contacts",
+            "previous_outcome",
+            "campaign_outcome",
+        ]
+    ].copy()
+
+    campaign["previous_outcome"] = (
+        campaign["previous_outcome"] == "success"
+    ).astype(int)
+    campaign["campaign_outcome"] = (
+        campaign["campaign_outcome"] == "yes"
+    ).astype(int)
+
+    month_map = {
+        "jan": "01",
+        "feb": "02",
+        "mar": "03",
+        "apr": "04",
+        "may": "05",
+        "jun": "06",
+        "jul": "07",
+        "aug": "08",
+        "sep": "09",
+        "oct": "10",
+        "nov": "11",
+        "dec": "12",
+    }
+    months = df["month"].astype(str).str.lower().map(month_map)
+    days = df["day"].astype(int).astype(str).str.zfill(2)
+    campaign["last_contact_date"] = "2022-" + months + "-" + days
+
+    # 3. Tabla economics
+    economics = df[
+        [
+            "client_id",
+            "cons_price_idx",
+            "euribor_three_months",
+        ]
+    ].copy()
+
+    os.makedirs("submission", exist_ok=True)
+    client.to_csv(os.path.join("submission", "client.csv"), index=False)
+    campaign.to_csv(os.path.join("submission", "campaign.csv"), index=False)
+    economics.to_csv(os.path.join("submission", "economics.csv"), index=False)
+
+    return client, campaign, economics
